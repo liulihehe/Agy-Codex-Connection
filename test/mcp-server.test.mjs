@@ -210,3 +210,73 @@ if (outFile) fs.writeFileSync(outFile, "MockCodexResult: " + prompt.trim(), "utf
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("MCP server in auto/direct mode checks CC Switch process and remote endpoint without needing 15721", async () => {
+  const mockRemote = http.createServer((_req, res) => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+  });
+  await new Promise((resolve) => mockRemote.listen(0, "127.0.0.1", resolve));
+  const { port } = mockRemote.address();
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-mcp-direct-"));
+  const codexHome = path.join(tmpDir, ".codex");
+  fs.mkdirSync(codexHome, { recursive: true });
+  fs.writeFileSync(
+    path.join(codexHome, "config.toml"),
+    `model = "gpt-6.1-sol"\nmodel_provider = "custom"\n\n[model_providers.custom]\nname = "Sub2API"\nbase_url = "https://relay.example.com"\n`,
+    "utf8"
+  );
+
+  // Import createBridgeServer without launching stdio loop
+  process.env.AGY_CODEX_BRIDGE_NO_AUTOSTART_SERVER = "1";
+  const { createBridgeServer } = await import("../scripts/codex-mcp-server.mjs");
+
+  const { server } = createBridgeServer({
+    env: {
+      ...process.env,
+      CODEX_HOME: codexHome,
+      CCSWITCH_MODE: "direct",
+      CCSWITCH_AUTO_START: "false",
+    },
+    deps: {
+      ccsDeps: {
+        checkProcessFn: () => ({ running: true, pid: 4321, processName: "cc-switch.exe", error: null }),
+        findExeFn: () => ({ found: true, path: "C:\\Fake\\cc-switch.exe", source: "configured" }),
+        probeRemoteFn: async () => ({
+          reachable: true,
+          statusCode: 200,
+          error: null,
+          url: `http://127.0.0.1:${port}`,
+          origin: `http://127.0.0.1:${port}`,
+          latencyMs: 12,
+        }),
+      },
+      resolveCodexFn: () => ({
+        found: true,
+        path: "C:\\Fake\\codex.exe",
+        source: "mock",
+        version: "codex-cli 0.999.0-mock",
+      }),
+      runnerDeps: {
+        spawnFn: () => {
+          throw new Error("Should not spawn in health check");
+        },
+      },
+    },
+  });
+
+  try {
+    const healthHandler = server.tools.get("codex_health").handler;
+    const res = await healthHandler({ autoStart: false });
+    assert.equal(res.isError, false);
+    assert.match(res.content[0].text, /Overall Ready\*\*: YES/);
+    assert.match(res.content[0].text, /effective=`direct`/);
+    assert.match(res.content[0].text, /RUNNING \(cc-switch\.exe, PID 4321\)/);
+    assert.match(res.content[0].text, /REACHABLE \(HTTP 200, 12ms\)/);
+  } finally {
+    delete process.env.AGY_CODEX_BRIDGE_NO_AUTOSTART_SERVER;
+    await new Promise((resolve) => mockRemote.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

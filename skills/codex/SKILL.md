@@ -16,14 +16,15 @@ the `agy-codex-bridge` MCP server in both normal chats and `/swarm` workers.
 
 1. **Always use the MCP tools, never raw `codex` shell commands.**
    The MCP bridge (`codex_run`, `codex_resume`, `codex_review`, `codex_health`)
-   enforces the CC Switch (`farion1231/cc-switch`) local proxy pre-flight gate:
-   it probes the local proxy port (default `127.0.0.1:15721`), auto-launches
-   CC Switch if it is not running, verifies `~/.codex/config.toml` proxy
-   takeover is active, and injects `NO_PROXY=127.0.0.1,localhost,::1`.
+   enforces the CC Switch (`farion1231/cc-switch`) pre-flight gate:
+   - **`auto` mode (default)**: inspects `~/.codex/config.toml` — uses `proxy` checks for loopback URLs (e.g. `127.0.0.1:15721`) and `direct` checks for third-party HTTP(S) provider URLs (process alive/auto-launch + remote connectivity probe).
+   - **`proxy` mode**: probes the local proxy port, auto-launches CC Switch if down, verifies local proxy takeover in `~/.codex/config.toml`, and injects `NO_PROXY=127.0.0.1,localhost,::1`.
+   - **`direct` mode**: verifies CC Switch desktop process is running (auto-launching if stopped), confirms `~/.codex/config.toml` routes to a third-party provider, and probes endpoint connectivity.
 2. **Never bypass a blocked pre-flight gate.**
-   If the MCP tool reports that CC Switch could not be launched or that Codex
-   local proxy takeover is inactive, stop and report the exact diagnostic steps
-   to the user. Do not fall back to raw `run_command` `codex`.
+   If the MCP tool reports that CC Switch could not be launched, proxy takeover
+   is inactive, no third-party provider is configured, or the endpoint is
+   unreachable, stop and report the exact diagnostic steps to the user. Do not
+   fall back to raw `run_command` `codex`.
 3. **Always pass an explicit `cwd`.**
    Pass the exact workspace root (or the `/swarm` worker's own isolated working
    copy path) as `cwd`.

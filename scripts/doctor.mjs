@@ -19,17 +19,22 @@ async function main() {
   const overallReady = Boolean(ccsResult.ok && codexInfo.found);
   const payload = {
     overallReady,
-    mode: wantAutoStart ? "ensureReady(autoStart=true)" : "checkOnly",
+    checkMode: wantAutoStart ? "ensureReady(autoStart=true)" : "checkOnly",
     loadedConfigFiles: config.loadedConfigFiles,
     ccSwitch: {
       ok: ccsResult.ok,
+      configuredMode: ccsResult.configuredMode || config.ccs.mode,
+      effectiveMode: ccsResult.mode,
       stage: ccsResult.stage || (ccsResult.ok ? "ready" : "not_ready"),
       autoStarted: Boolean(ccsResult.autoStarted),
+      process: ccsResult.process || null,
       target: ccsResult.target,
       probe: ccsResult.probe,
       takeover: ccsResult.takeover,
+      directProvider: ccsResult.directProvider || null,
       executable: ccsResult.exeInfo || null,
       requireProxyTakeover: config.ccs.requireProxyTakeover,
+      requireThirdPartyProvider: config.ccs.requireThirdPartyProvider,
       message: ccsResult.message || null,
     },
     codex: {
@@ -56,19 +61,51 @@ async function main() {
   const okTag = (v) => (v ? "[OK]  " : "[FAIL]");
   console.log("=== Agy-Codex-Bridge Doctor ===");
   console.log(
-    `${okTag(ccsResult.probe?.reachable)} CC Switch Local Proxy: http://${ccsResult.target.host}:${ccsResult.target.port} (${
-      ccsResult.probe?.reachable
-        ? `HTTP ${ccsResult.probe.statusCode}, ${ccsResult.probe.latencyMs}ms`
-        : ccsResult.probe?.error || "not reachable"
-    })`
+    `       Bridge Mode          : configured=${payload.ccSwitch.configuredMode}, effective=${payload.ccSwitch.effectiveMode}`
   );
   console.log(
-    `${okTag(ccsResult.takeover?.active)} Codex Proxy Takeover : ${
-      ccsResult.takeover?.active
-        ? `Active (${payload.codex.effectiveProvider} -> ${payload.codex.effectiveBaseUrl})`
-        : ccsResult.takeover?.reason || "Inactive"
+    `${okTag(Boolean(ccsResult.process?.running))} CC Switch Process    : ${
+      ccsResult.process?.running
+        ? `Running (${ccsResult.process.processName}, PID ${ccsResult.process.pid})`
+        : "Not running"
     }`
   );
+
+  if (ccsResult.mode === "direct") {
+    const dp = ccsResult.directProvider;
+    console.log(
+      `${okTag(Boolean(dp?.configured))} Third-Party Provider : ${
+        dp?.configured
+          ? `${dp.provider}${dp.providerName ? ` (${dp.providerName})` : ""} -> ${dp.baseUrl}`
+          : dp?.reason || "Not configured"
+      }`
+    );
+    if (dp?.baseUrl) {
+      console.log(
+        `${okTag(Boolean(ccsResult.probe?.reachable))} Endpoint Reachable   : ${
+          ccsResult.probe?.reachable
+            ? `HTTP ${ccsResult.probe.statusCode}, ${ccsResult.probe.latencyMs}ms (${dp.baseUrl})`
+            : `${ccsResult.probe?.error || "unreachable"} (${dp.baseUrl})`
+        }`
+      );
+    }
+  } else {
+    console.log(
+      `${okTag(Boolean(ccsResult.probe?.reachable))} CC Switch Local Proxy: http://${ccsResult.target.host}:${ccsResult.target.port} (${
+        ccsResult.probe?.reachable
+          ? `HTTP ${ccsResult.probe.statusCode}, ${ccsResult.probe.latencyMs}ms`
+          : ccsResult.probe?.error || "not reachable"
+      })`
+    );
+    console.log(
+      `${okTag(Boolean(ccsResult.takeover?.active))} Codex Proxy Takeover : ${
+        ccsResult.takeover?.active
+          ? `Active (${payload.codex.effectiveProvider} -> ${payload.codex.effectiveBaseUrl})`
+          : ccsResult.takeover?.reason || "Inactive"
+      }`
+    );
+  }
+
   console.log(
     `${okTag(Boolean(ccsResult.exeInfo?.found))} CC Switch Executable : ${
       ccsResult.exeInfo?.found
@@ -91,17 +128,30 @@ async function main() {
     console.log("\nNext steps:");
     if (!ccsResult.exeInfo?.found) {
       console.log(
-        '  1. If CC Switch is installed in a custom/portable folder, configure it via:\n     node scripts/install.mjs --ccs-exe "C:\\path\\to\\cc-switch.exe"'
+        '  - If CC Switch is installed in a custom/portable folder, configure it via:\n    node scripts/install.mjs --ccs-exe "C:\\path\\to\\cc-switch.exe"'
       );
     }
-    if (!ccsResult.probe?.reachable) {
-      console.log("  2. Start CC Switch (or run `node scripts/doctor.mjs --auto-start` to test auto-launch).");
+    if (!ccsResult.process?.running && ccsResult.mode === "direct") {
+      console.log("  - Start CC Switch (or run `node scripts/doctor.mjs --auto-start` to test auto-launch).");
     }
-    if (!ccsResult.takeover?.active) {
-      console.log("  3. Enable Local Proxy Takeover for Codex inside CC Switch so ~/.codex/config.toml routes to 127.0.0.1.");
+    if (ccsResult.stage === "proxy_unreachable") {
+      console.log("  - Start CC Switch and enable Local Proxy (or run `node scripts/doctor.mjs --auto-start`).");
+    }
+    if (ccsResult.stage === "proxy_takeover_not_active") {
+      console.log(
+        "  - Enable Local Proxy Takeover for Codex inside CC Switch, or switch to `--mode direct` / `--mode auto`."
+      );
+    }
+    if (ccsResult.stage === "ccs_routing_not_configured" || ccsResult.stage === "direct_provider_not_configured") {
+      console.log(
+        "  - Open CC Switch and either enable Local Proxy Takeover or activate a third-party API provider for Codex."
+      );
+    }
+    if (ccsResult.stage === "direct_endpoint_unreachable") {
+      console.log("  - Check your network/VPN or switch to a healthy API provider inside CC Switch.");
     }
     if (!codexInfo.found) {
-      console.log("  4. Install OpenAI Codex Desktop App or `@openai/codex`, or set `codex.executablePath`.");
+      console.log("  - Install OpenAI Codex Desktop App or `@openai/codex`, or set `codex.executablePath`.");
     }
     process.exitCode = 1;
   } else {

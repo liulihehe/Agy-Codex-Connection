@@ -9,15 +9,36 @@ import { McpStdioServer } from "./lib/mcp-protocol.mjs";
 
 const SERVER_INSTRUCTIONS = [
   "agy-codex-bridge connects Google Antigravity (normal chat and /swarm workers) to your local OpenAI Codex CLI.",
-  "Every execution tool (codex_run, codex_resume, codex_review) enforces a CC Switch (farion1231/cc-switch) local proxy pre-flight gate first, auto-launching CC Switch and waiting for its proxy port before invoking Codex.",
+  "Every execution tool (codex_run, codex_resume, codex_review) enforces a CC Switch (farion1231/cc-switch) pre-flight gate first, supporting `auto` (default), `proxy`, and `direct` modes with automatic CC Switch launch and connectivity checks before invoking Codex.",
   "In /swarm, always pass each worker's exact assigned working directory as `cwd` so Codex edits only that worker's isolated workspace.",
 ].join(" ");
 
+function formatTargetLabel(target) {
+  if (!target) return "unknown";
+  if (target.url) return target.url;
+  if (target.host && target.port) return `http://${target.host}:${target.port}`;
+  return "not configured";
+}
+
 function formatCodexRunOutput(title, runResult, preflight, codexInfo) {
+  let ccsLine;
+  if (preflight.mode === "direct") {
+    const pidText = preflight.process?.pid ? `, PID ${preflight.process.pid}` : "";
+    const statusText = preflight.autoStarted ? "auto-started & running" : "running";
+    const probeText = preflight.probe?.reachable
+      ? `, HTTP ${preflight.probe.statusCode}, ${preflight.probe.latencyMs}ms`
+      : "";
+    const providerLabel = preflight.directProvider?.provider || "custom";
+    const urlLabel = preflight.directProvider?.baseUrl || "default";
+    ccsLine = `- **CC Switch**: direct mode (process ${statusText}${pidText}) -> \`${providerLabel}\` (${urlLabel}${probeText})`;
+  } else {
+    ccsLine = `- **CC Switch**: proxy mode — http://${preflight.target.host}:${preflight.target.port} (${preflight.autoStarted ? "auto-started & ready" : "already running"})`;
+  }
+
   const lines = [
     `### ${title}`,
     `- **Status**: ${runResult.ok ? "SUCCESS" : "FAILED"} (exitCode: ${runResult.exitCode ?? "null"}, duration: ${(runResult.durationMs / 1000).toFixed(1)}s)`,
-    `- **CC Switch Proxy**: http://${preflight.target.host}:${preflight.target.port} (${preflight.autoStarted ? "auto-started & ready" : "already running"})`,
+    ccsLine,
     `- **Codex CLI**: ${codexInfo.version || "detected"} (${codexInfo.source})`,
   ];
 
@@ -82,7 +103,7 @@ export function createBridgeServer({ env = process.env, deps = {} } = {}) {
 
   const server = new McpStdioServer({
     name: "agy-codex-bridge",
-    version: "1.0.0",
+    version: "1.1.0",
     instructions: SERVER_INSTRUCTIONS,
     input: deps.input || process.stdin,
     output: deps.output || process.stdout,
@@ -101,8 +122,9 @@ export function createBridgeServer({ env = process.env, deps = {} } = {}) {
               type: "text",
               text: [
                 "### CC Switch Pre-flight Gate Blocked Codex Execution",
+                `- **Mode**: configured=\`${ccs.configuredMode || activeConfig.ccs.mode}\`, effective=\`${ccs.mode || "unknown"}\``,
                 `- **Stage**: \`${ccs.stage}\``,
-                `- **Proxy Target**: \`http://${ccs.target.host}:${ccs.target.port}\` (source: ${ccs.target.source})`,
+                `- **Target**: \`${formatTargetLabel(ccs.target)}\` (source: ${ccs.target?.source || "unknown"})`,
                 `- **Reason**: ${ccs.message}`,
                 "",
                 "Codex was **NOT** invoked so you won't accidentally hit the wrong endpoint or waste requests.",
@@ -125,7 +147,7 @@ export function createBridgeServer({ env = process.env, deps = {} } = {}) {
               type: "text",
               text: [
                 "### Local Codex CLI Not Found",
-                `- **CC Switch Proxy**: Ready at \`http://${ccs.target.host}:${ccs.target.port}\``,
+                `- **CC Switch Mode**: \`${ccs.mode}\` (target: \`${formatTargetLabel(ccs.target)}\`)`,
                 `- **Error**: ${codexInfo.error}`,
               ].join("\n"),
             },
@@ -142,13 +164,13 @@ export function createBridgeServer({ env = process.env, deps = {} } = {}) {
     {
       name: "codex_health",
       description:
-        "Inspect CC Switch local proxy status, ~/.codex/config.toml proxy takeover alignment, and local Codex CLI binary discovery. Optionally auto-start CC Switch when autoStart=true.",
+        "Inspect CC Switch status (supports `auto`, `proxy`, and `direct` modes), process liveness, `~/.codex/config.toml` routing (local proxy takeover or third-party provider), endpoint connectivity, and local Codex CLI binary discovery. Optionally auto-start CC Switch when autoStart=true.",
       inputSchema: {
         type: "object",
         properties: {
           autoStart: {
             type: "boolean",
-            description: "If true, attempt to auto-start CC Switch when the local proxy port is not listening. Defaults to false.",
+            description: "If true, attempt to auto-start CC Switch when the proxy/process is not ready. Defaults to false.",
           },
         },
         additionalProperties: false,
@@ -167,12 +189,18 @@ export function createBridgeServer({ env = process.env, deps = {} } = {}) {
         ready: Boolean(ccsStatus.ok && codexInfo.found),
         ccSwitch: {
           ok: ccsStatus.ok,
+          stage: ccsStatus.stage || (ccsStatus.ok ? "ready" : "not_ready"),
+          configuredMode: ccsStatus.configuredMode || activeConfig.ccs.mode,
+          effectiveMode: ccsStatus.mode,
           autoStarted: Boolean(ccsStatus.autoStarted),
+          process: ccsStatus.process || null,
           target: ccsStatus.target,
           probe: ccsStatus.probe,
           takeover: ccsStatus.takeover,
+          directProvider: ccsStatus.directProvider || null,
           executable: ccsStatus.exeInfo || null,
           requireProxyTakeover: activeConfig.ccs.requireProxyTakeover,
+          requireThirdPartyProvider: activeConfig.ccs.requireThirdPartyProvider,
           autoStartEnabled: activeConfig.ccs.autoStart,
         },
         codex: {
@@ -190,17 +218,43 @@ export function createBridgeServer({ env = process.env, deps = {} } = {}) {
         loadedConfigFiles: activeConfig.loadedConfigFiles,
       };
 
+      const modeSpecificLines =
+        ccsStatus.mode === "direct"
+          ? [
+              `- **Third-Party Provider**: ${
+                ccsStatus.directProvider?.configured
+                  ? `CONFIGURED (\`${ccsStatus.directProvider.provider}\`${ccsStatus.directProvider.providerName ? ` / ${ccsStatus.directProvider.providerName}` : ""} -> \`${ccsStatus.directProvider.baseUrl}\`)`
+                  : `NOT CONFIGURED (${ccsStatus.directProvider?.reason || "unknown"})`
+              }`,
+              `- **Endpoint Connectivity**: ${
+                ccsStatus.probe
+                  ? ccsStatus.probe.reachable
+                    ? `REACHABLE (HTTP ${ccsStatus.probe.statusCode}, ${ccsStatus.probe.latencyMs}ms)`
+                    : `UNREACHABLE (${ccsStatus.probe.error || "failed"})`
+                  : "SKIPPED"
+              }`,
+            ]
+          : [
+              `- **CC Switch Proxy**: \`http://${ccsStatus.target.host}:${ccsStatus.target.port}\` — ${
+                ccsStatus.probe?.reachable
+                  ? `REACHABLE (HTTP ${ccsStatus.probe.statusCode}, ${ccsStatus.probe.latencyMs}ms)`
+                  : `UNREACHABLE (${ccsStatus.probe?.error || "not listening"})`
+              }`,
+              `- **Codex Proxy Takeover**: ${
+                ccsStatus.takeover?.active ? "ACTIVE" : `INACTIVE (${ccsStatus.takeover?.reason || "unknown"})`
+              }`,
+            ];
+
       const summary = [
         `### Agy-Codex-Bridge Health Report`,
         `- **Overall Ready**: ${report.ready ? "YES" : "NO"}`,
-        `- **CC Switch Proxy**: \`http://${ccsStatus.target.host}:${ccsStatus.target.port}\` — ${
-          ccsStatus.probe?.reachable
-            ? `REACHABLE (HTTP ${ccsStatus.probe.statusCode}, ${ccsStatus.probe.latencyMs}ms)`
-            : `UNREACHABLE (${ccsStatus.probe?.error || "not listening"})`
+        `- **Bridge Mode**: configured=\`${report.ccSwitch.configuredMode}\`, effective=\`${report.ccSwitch.effectiveMode}\``,
+        `- **CC Switch Process**: ${
+          ccsStatus.process?.running
+            ? `RUNNING (${ccsStatus.process.processName}, PID ${ccsStatus.process.pid})`
+            : "NOT RUNNING"
         }`,
-        `- **Codex Proxy Takeover**: ${
-          ccsStatus.takeover?.active ? "ACTIVE" : `INACTIVE (${ccsStatus.takeover?.reason || "unknown"})`
-        }`,
+        ...modeSpecificLines,
         `- **Codex CLI**: ${
           codexInfo.found ? `${codexInfo.version} at \`${codexInfo.path}\` (${codexInfo.source})` : `NOT FOUND (${codexInfo.error})`
         }`,
@@ -223,7 +277,7 @@ export function createBridgeServer({ env = process.env, deps = {} } = {}) {
     {
       name: "codex_run",
       description:
-        "Delegate a coding, debugging, refactoring, or analysis task to the local OpenAI Codex CLI (`codex exec`). Automatically checks CC Switch proxy health and auto-launches CC Switch if needed before invoking Codex. Always pass the exact workspace directory as `cwd` (critical in /swarm isolated workspaces).",
+        "Delegate a coding, debugging, refactoring, or analysis task to the local OpenAI Codex CLI (`codex exec`). Automatically checks CC Switch health (auto / proxy / direct mode) and auto-launches CC Switch if needed before invoking Codex. Always pass the exact workspace directory as `cwd` (critical in /swarm isolated workspaces).",
       inputSchema: {
         type: "object",
         properties: {

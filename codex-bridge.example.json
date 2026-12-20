@@ -1,14 +1,17 @@
 {
   "ccs": {
+    "mode": "auto",
     "host": "127.0.0.1",
     "port": 15721,
     "probePath": "/health",
     "probeTimeoutMs": 2000,
+    "directProbeTimeoutMs": 10000,
     "autoStart": true,
     "startTimeoutMs": 25000,
     "pollIntervalMs": 500,
     "configSettleMs": 3000,
     "requireProxyTakeover": true,
+    "requireThirdPartyProvider": true,
     "executablePath": "",
     "launchArgs": []
   },

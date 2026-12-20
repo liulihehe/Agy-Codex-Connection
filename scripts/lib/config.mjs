@@ -2,18 +2,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+export const VALID_CCS_MODES = ["auto", "proxy", "direct"];
+
 export const DEFAULT_CONFIG = {
   ccs: {
+    mode: "auto",
     host: "127.0.0.1",
     port: 15721,
     portExplicit: false,
     probePath: "/health",
     probeTimeoutMs: 2000,
+    directProbeTimeoutMs: 10000,
     autoStart: true,
     startTimeoutMs: 25000,
     pollIntervalMs: 500,
     configSettleMs: 3000,
     requireProxyTakeover: true,
+    requireThirdPartyProvider: true,
     executablePath: "",
     launchArgs: [],
   },
@@ -43,6 +48,12 @@ function parseIntSafe(value, fallback, min = 1) {
   const n = Number.parseInt(String(value), 10);
   if (Number.isFinite(n) && n >= min) return n;
   return fallback;
+}
+
+function parseMode(value, fallback) {
+  if (typeof value !== "string") return fallback;
+  const v = value.trim().toLowerCase();
+  return VALID_CCS_MODES.includes(v) ? v : fallback;
 }
 
 function readJsonFileSafe(filePath) {
@@ -90,6 +101,9 @@ export function loadConfig(env = process.env) {
     config.loadedConfigFiles.push(filePath);
 
     if (fileCfg.ccs && typeof fileCfg.ccs === "object") {
+      if (fileCfg.ccs.mode !== undefined) {
+        config.ccs.mode = parseMode(fileCfg.ccs.mode, config.ccs.mode);
+      }
       if (typeof fileCfg.ccs.host === "string" && fileCfg.ccs.host.trim()) {
         config.ccs.host = fileCfg.ccs.host.trim();
       }
@@ -102,6 +116,13 @@ export function loadConfig(env = process.env) {
       }
       if (fileCfg.ccs.probeTimeoutMs !== undefined) {
         config.ccs.probeTimeoutMs = parseIntSafe(fileCfg.ccs.probeTimeoutMs, config.ccs.probeTimeoutMs, 200);
+      }
+      if (fileCfg.ccs.directProbeTimeoutMs !== undefined) {
+        config.ccs.directProbeTimeoutMs = parseIntSafe(
+          fileCfg.ccs.directProbeTimeoutMs,
+          config.ccs.directProbeTimeoutMs,
+          200
+        );
       }
       if (fileCfg.ccs.autoStart !== undefined) {
         config.ccs.autoStart = parseBool(fileCfg.ccs.autoStart, config.ccs.autoStart);
@@ -119,6 +140,12 @@ export function loadConfig(env = process.env) {
         config.ccs.requireProxyTakeover = parseBool(
           fileCfg.ccs.requireProxyTakeover,
           config.ccs.requireProxyTakeover
+        );
+      }
+      if (fileCfg.ccs.requireThirdPartyProvider !== undefined) {
+        config.ccs.requireThirdPartyProvider = parseBool(
+          fileCfg.ccs.requireThirdPartyProvider,
+          config.ccs.requireThirdPartyProvider
         );
       }
       if (typeof fileCfg.ccs.executablePath === "string") {
@@ -164,12 +191,22 @@ export function loadConfig(env = process.env) {
   }
 
   // Environment variable overrides (highest precedence)
+  if (env.CCSWITCH_MODE) {
+    config.ccs.mode = parseMode(env.CCSWITCH_MODE, config.ccs.mode);
+  }
   if (env.CCSWITCH_HOST) config.ccs.host = env.CCSWITCH_HOST.trim();
   if (env.CCSWITCH_PORT) {
     config.ccs.port = parseIntSafe(env.CCSWITCH_PORT, config.ccs.port, 1);
     config.ccs.portExplicit = true;
   }
   if (env.CCSWITCH_PROBE_PATH) config.ccs.probePath = env.CCSWITCH_PROBE_PATH.trim();
+  if (env.CCSWITCH_DIRECT_PROBE_TIMEOUT_MS) {
+    config.ccs.directProbeTimeoutMs = parseIntSafe(
+      env.CCSWITCH_DIRECT_PROBE_TIMEOUT_MS,
+      config.ccs.directProbeTimeoutMs,
+      200
+    );
+  }
   if (env.CCSWITCH_AUTO_START !== undefined) {
     config.ccs.autoStart = parseBool(env.CCSWITCH_AUTO_START, config.ccs.autoStart);
   }
@@ -180,6 +217,12 @@ export function loadConfig(env = process.env) {
     config.ccs.requireProxyTakeover = parseBool(
       env.CCSWITCH_REQUIRE_PROXY_TAKEOVER,
       config.ccs.requireProxyTakeover
+    );
+  }
+  if (env.CCSWITCH_REQUIRE_THIRD_PARTY_PROVIDER !== undefined) {
+    config.ccs.requireThirdPartyProvider = parseBool(
+      env.CCSWITCH_REQUIRE_THIRD_PARTY_PROVIDER,
+      config.ccs.requireThirdPartyProvider
     );
   }
   if (env.CCSWITCH_EXE_PATH) config.ccs.executablePath = env.CCSWITCH_EXE_PATH.trim();

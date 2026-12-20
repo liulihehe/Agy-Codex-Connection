@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "agy-codex-bridge",
   "displayName": "Codex Bridge (CC Switch)",
-  "version": "1.0.0",
-  "description": "Summon local OpenAI Codex CLI from Antigravity chat and /swarm with automatic CC Switch local proxy health checks and auto-launch.",
+  "version": "1.1.0",
+  "description": "Summon local OpenAI Codex CLI from Antigravity chat and /swarm with automatic CC Switch health checks (auto, proxy, and direct modes) and auto-launch.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Check whether CC Switch and local Codex CLI are ready via codex_health",
