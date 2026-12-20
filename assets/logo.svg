@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="28" y1="28" x2="228" y2="228" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="bridgeGrad" x1="56" y1="128" x2="200" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+  </defs>
+  <!-- ~10% transparent outer margin (26px on 256px canvas) -->
+  <rect x="26" y="26" width="204" height="204" rx="44" fill="url(#bgGrad)" stroke="#475569" stroke-width="4"/>
+
+  <!-- Left node: Antigravity spark -->
+  <circle cx="76" cy="128" r="24" fill="#0EA5E9" fill-opacity="0.18" stroke="#38BDF8" stroke-width="5"/>
+  <path d="M76 112 L81 123 L92 128 L81 133 L76 144 L71 133 L60 128 L71 123 Z" fill="#38BDF8"/>
+
+  <!-- Right node: Codex terminal chevron -->
+  <circle cx="180" cy="128" r="24" fill="#8B5CF6" fill-opacity="0.18" stroke="#A78BFA" stroke-width="5"/>
+  <path d="M170 120 L180 128 L170 136 M183 136 L192 136" stroke="#C4B5FD" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Center shield/switch: CC Switch health gate -->
+  <path d="M100 128 H114 M142 128 H156" stroke="url(#bridgeGrad)" stroke-width="5" stroke-linecap="round"/>
+  <rect x="114" y="106" width="28" height="44" rx="14" fill="#10B981" fill-opacity="0.22" stroke="#34D399" stroke-width="4.5"/>
+  <circle cx="128" cy="120" r="6" fill="#34D399"/>
+  <path d="M122 136 L126.5 140.5 L135 132" stroke="#A7F3D0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Subtle swarm arc indicators -->
+  <path d="M84 94 C104 72, 152 72, 172 94" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 7"/>
+  <path d="M84 162 C104 184, 152 184, 172 162" stroke="#A78BFA" stroke-opacity="0.55" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 7"/>
+</svg>

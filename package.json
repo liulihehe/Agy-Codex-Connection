@@ -1,0 +1,33 @@
+{
+  "name": "agy-codex-bridge",
+  "version": "1.0.0",
+  "description": "Antigravity plugin & MCP bridge to summon local OpenAI Codex CLI across normal chat and /swarm with automatic CC Switch local proxy health checks and auto-launch.",
+  "type": "module",
+  "private": false,
+  "license": "MIT",
+  "author": "liulihehe",
+  "homepage": "https://github.com/liulihehe/Agy-Codex-Connection#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/liulihehe/Agy-Codex-Connection.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node scripts/codex-mcp-server.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "install:plugin": "node scripts/install.mjs",
+    "uninstall:plugin": "node scripts/install.mjs --uninstall",
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "antigravity",
+    "antigravity-plugin",
+    "codex",
+    "openai-codex",
+    "cc-switch",
+    "mcp",
+    "swarm"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agy-codex-bridge",
+  "displayName": "Codex Bridge (CC Switch)",
+  "version": "1.0.0",
+  "description": "Summon local OpenAI Codex CLI from Antigravity chat and /swarm with automatic CC Switch local proxy health checks and auto-launch.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check whether CC Switch and local Codex CLI are ready via codex_health",
+    "Use /codex to analyze this workspace architecture in read-only mode",
+    "/swarm Split implementation across two workers using Codex and verify with codex_review"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "liulihehe",
+    "url": "https://github.com/liulihehe"
+  },
+  "homepage": "https://github.com/liulihehe/Agy-Codex-Connection",
+  "repository": "https://github.com/liulihehe/Agy-Codex-Connection",
+  "keywords": [
+    "codex",
+    "openai",
+    "cc-switch",
+    "swarm",
+    "mcp",
+    "bridge"
+  ]
+}

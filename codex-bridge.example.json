@@ -1,0 +1,24 @@
+{
+  "ccs": {
+    "host": "127.0.0.1",
+    "port": 15721,
+    "probePath": "/health",
+    "probeTimeoutMs": 2000,
+    "autoStart": true,
+    "startTimeoutMs": 25000,
+    "pollIntervalMs": 500,
+    "configSettleMs": 3000,
+    "requireProxyTakeover": true,
+    "executablePath": "",
+    "launchArgs": []
+  },
+  "codex": {
+    "executablePath": "",
+    "defaultSandbox": "workspace-write",
+    "defaultModel": "",
+    "maxConcurrency": 2,
+    "timeoutMs": 600000,
+    "skipGitRepoCheck": true,
+    "extraNoProxy": "127.0.0.1,localhost,::1"
+  }
+}

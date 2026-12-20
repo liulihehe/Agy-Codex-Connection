@@ -1,0 +1,15 @@
+# Dependencies & local caches
+node_modules/
+.npm/
+
+# Local user overrides & logs
+*.log
+.env
+.env.local
+codex-bridge.local.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

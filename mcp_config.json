@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "codex": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/codex-mcp-server.mjs"
+      ],
+      "env": {
+        "CODEX_BRIDGE_DATA_DIR": "${PLUGIN_DATA}"
+      },
+      "timeoutSeconds": 900,
+      "tools": {
+        "codex_health": {
+          "eager": true
+        },
+        "codex_run": {
+          "eager": true
+        },
+        "codex_resume": {
+          "eager": true
+        },
+        "codex_review": {
+          "eager": true
+        }
+      }
+    }
+  }
+}
